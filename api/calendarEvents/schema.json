@@ -1,0 +1,26 @@
+[
+  {
+    "namespace": "calendarEvents",
+    "description": "Read-only access to calendars and event occurrences.",
+    "functions": [
+      {
+        "name": "listCalendars",
+        "type": "function",
+        "async": true,
+        "description": "Lists every calendar as { id, name, disabled }.",
+        "parameters": []
+      },
+      {
+        "name": "listOccurrences",
+        "type": "function",
+        "async": true,
+        "description": "Lists event occurrences overlapping the range, with recurring series expanded.",
+        "parameters": [
+          { "name": "rangeStartMs", "type": "number" },
+          { "name": "rangeEndMs", "type": "number" },
+          { "name": "calendarIds", "type": "array", "items": { "type": "string" } }
+        ]
+      }
+    ]
+  }
+]

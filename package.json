@@ -1,0 +1,9 @@
+{
+  "name": "meeting-alerts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "build": "sh tools/build.sh"
+  }
+}

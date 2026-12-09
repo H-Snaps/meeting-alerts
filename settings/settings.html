@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Meeting Alerts settings</title>
+  <link rel="stylesheet" href="settings.css">
+  <script type="module" src="settings.js"></script>
+</head>
+<body>
+  <section>
+    <h2>Alert schedule</h2>
+    <label for="schedule">Minutes before each meeting, comma-separated (0 to 1440):</label>
+    <div class="line">
+      <input type="text" id="schedule">
+      <button type="button" id="save-schedule">Save</button>
+      <span id="schedule-message" class="message" role="status"></span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Sound</h2>
+    <p>Current sound: <span id="sound-name"></span></p>
+    <p>
+      <label for="sound-file">Choose an audio file (1 MB at most):</label>
+      <input type="file" id="sound-file" accept="audio/*">
+    </p>
+    <div class="line">
+      <button type="button" id="test-sound">Test sound</button>
+      <button type="button" id="use-built-in-sound">Use built-in sound</button>
+      <span id="sound-message" class="message" role="status"></span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Calendars</h2>
+    <p>Alerts are shown for ticked calendars.</p>
+    <ul id="calendars"></ul>
+  </section>
+
+  <section>
+    <h2>macOS notification</h2>
+    <label>
+      <input type="checkbox" id="show-mac-notification">
+      Also show a macOS notification each time an alert sounds
+    </label>
+  </section>
+</body>
+</html>

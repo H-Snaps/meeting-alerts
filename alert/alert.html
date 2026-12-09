@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Meeting Alerts</title>
+  <link rel="stylesheet" href="alert.css">
+  <script type="module" src="alert.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Meetings</h1>
+    <button type="button" id="dismiss-all">Dismiss all</button>
+  </header>
+  <ul id="rows"></ul>
+  <template id="row-template">
+    <li class="row">
+      <div class="details">
+        <div class="title"></div>
+        <div class="time-until-start"></div>
+        <div class="start-time"></div>
+        <div class="location"></div>
+        <div class="calendar-name"></div>
+      </div>
+      <div class="actions">
+        <button type="button" class="dismiss">Dismiss</button>
+        <button type="button" class="stop">Stop for this meeting</button>
+      </div>
+    </li>
+  </template>
+</body>
+</html>
