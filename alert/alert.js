@@ -1,5 +1,11 @@
 import { describeTimeUntilStart } from "../schedule.js";
-import { ALERT_ROWS_KEY, MESSAGE_TYPES } from "../shared.js";
+import {
+  ALERT_ROWS_KEY,
+  ALERT_WINDOW_ID_KEY,
+  ALERT_WINDOW_OPENING_SINCE_KEY,
+  MESSAGE_TYPES,
+  findAlertWindowId,
+} from "../shared.js";
 
 // More often than once a minute, so the label never lags far behind.
 const LABEL_REFRESH_MILLISECONDS = 15 * 1000;
@@ -53,5 +59,19 @@ browser.storage.onChanged.addListener((changes, areaName) => {
   }
 });
 
+// The background can't learn this window's id itself (see openAlertWindow),
+// so the window stores it, and closes itself if another alert window is open.
+async function registerWindow() {
+  const ownWindow = await browser.windows.getCurrent();
+  const registeredWindowId = await findAlertWindowId();
+  if (registeredWindowId !== null && registeredWindowId !== ownWindow.id) {
+    await browser.windows.remove(ownWindow.id);
+    return;
+  }
+  await browser.storage.session.set({ [ALERT_WINDOW_ID_KEY]: ownWindow.id });
+  await browser.storage.session.remove(ALERT_WINDOW_OPENING_SINCE_KEY);
+}
+
 setInterval(render, LABEL_REFRESH_MILLISECONDS);
+registerWindow();
 loadRows();

@@ -14,9 +14,11 @@ export const SETTING_DEFAULTS = {
 export const SETTING_KEYS = Object.keys(SETTING_DEFAULTS);
 
 export const ALERT_STATE_KEY = "alertState";
-// Kept in storage.session: the rows the alert window shows, and its id.
+// Kept in storage.session: the rows the alert window shows, its id (stored
+// by the window itself), and when the background last asked to open it.
 export const ALERT_ROWS_KEY = "alertRows";
 export const ALERT_WINDOW_ID_KEY = "alertWindowId";
+export const ALERT_WINDOW_OPENING_SINCE_KEY = "alertWindowOpeningSince";
 export const STARTUP_CHECK_DONE_KEY = "startupCheckDone";
 
 export const MESSAGE_TYPES = {
@@ -40,6 +42,21 @@ export async function loadAlertState() {
 
 export async function saveAlertState(state) {
   await browser.storage.local.set({ [ALERT_STATE_KEY]: state });
+}
+
+// Returns the alert window's id, or null when none is open.
+export async function findAlertWindowId() {
+  const stored = await browser.storage.session.get(ALERT_WINDOW_ID_KEY);
+  const windowId = stored[ALERT_WINDOW_ID_KEY];
+  if (windowId === undefined) {
+    return null;
+  }
+  try {
+    await browser.windows.get(windowId);
+    return windowId;
+  } catch {
+    return null;
+  }
 }
 
 export async function playAlertSound(soundDataUrl) {

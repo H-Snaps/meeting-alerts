@@ -7,10 +7,11 @@ import {
 } from "./schedule.js";
 import {
   ALERT_ROWS_KEY,
-  ALERT_WINDOW_ID_KEY,
+  ALERT_WINDOW_OPENING_SINCE_KEY,
   MESSAGE_TYPES,
   SETTING_KEYS,
   STARTUP_CHECK_DONE_KEY,
+  findAlertWindowId,
   loadAlertState,
   loadSettings,
   playAlertSound,
@@ -24,6 +25,8 @@ const ALERT_PAGE_PATH = "alert/alert.html";
 const ALERT_WINDOW_WIDTH = 480;
 const ALERT_WINDOW_HEIGHT = 360;
 const NOTIFICATION_ID_PREFIX = "meeting-alerts:";
+// How long a requested window has to register itself before another is opened.
+const WINDOW_OPENING_TIMEOUT_MILLISECONDS = 2 * MILLISECONDS_PER_MINUTE;
 
 // Checks and button presses all read and write the same state, so they run
 // one at a time.
@@ -54,18 +57,25 @@ async function fetchOccurrences(settings, nowMs) {
   }));
 }
 
-async function findAlertWindowId() {
-  const stored = await browser.storage.session.get(ALERT_WINDOW_ID_KEY);
-  const windowId = stored[ALERT_WINDOW_ID_KEY];
-  if (windowId === undefined) {
-    return null;
+// Thunderbird's windows.create only resolves once the new window gains focus,
+// which on macOS may not happen while another app is active. So it isn't
+// awaited: the window stores its own id when it loads, and a recent request
+// stops another window being opened meanwhile.
+async function openAlertWindow() {
+  const stored = await browser.storage.session.get(ALERT_WINDOW_OPENING_SINCE_KEY);
+  const openingSinceMs = stored[ALERT_WINDOW_OPENING_SINCE_KEY];
+  if (openingSinceMs !== undefined && Date.now() - openingSinceMs < WINDOW_OPENING_TIMEOUT_MILLISECONDS) {
+    return;
   }
-  try {
-    await browser.windows.get(windowId);
-    return windowId;
-  } catch {
-    return null;
-  }
+  await browser.storage.session.set({ [ALERT_WINDOW_OPENING_SINCE_KEY]: Date.now() });
+  browser.windows
+    .create({
+      url: ALERT_PAGE_PATH,
+      type: "popup",
+      width: ALERT_WINDOW_WIDTH,
+      height: ALERT_WINDOW_HEIGHT,
+    })
+    .catch((error) => console.error("Meeting Alerts could not open its window", error));
 }
 
 async function showAlertWindow(rows, bringToFront) {
@@ -78,13 +88,7 @@ async function showAlertWindow(rows, bringToFront) {
     return;
   }
   if (windowId === null) {
-    const createdWindow = await browser.windows.create({
-      url: ALERT_PAGE_PATH,
-      type: "popup",
-      width: ALERT_WINDOW_WIDTH,
-      height: ALERT_WINDOW_HEIGHT,
-    });
-    await browser.storage.session.set({ [ALERT_WINDOW_ID_KEY]: createdWindow.id });
+    await openAlertWindow();
   } else if (bringToFront) {
     await browser.windows.update(windowId, { focused: true });
   }
@@ -116,14 +120,15 @@ async function runCheck() {
   });
   await saveAlertState(pruneAlertState(result.state, nowMs));
 
+  // Sound first, so nothing the window does can hold it up.
   const hasNewAlerts = result.newlyAlertedRows.length > 0;
-  await showAlertWindow(result.rows, hasNewAlerts);
   if (hasNewAlerts) {
     await playAlertSound(settings.soundDataUrl);
     if (settings.showMacNotification) {
       showMacNotifications(result.newlyAlertedRows);
     }
   }
+  await showAlertWindow(result.rows, hasNewAlerts);
 }
 
 async function applyToAlertState(changeState) {

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Meeting Alerts",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Alert window with a sound at your own schedule of times before every meeting.",
   "browser_specific_settings": {
     "gecko": {
