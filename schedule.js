@@ -114,10 +114,19 @@ export function evaluateAlerts({ occurrences, scheduleMinutes, state, nowMs }) {
     }
   }
 
-  const byStartTime = (first, second) => first.startMs - second.startMs;
-  rows.sort(byStartTime);
-  newlyAlertedRows.sort(byStartTime);
+  rows.sort(compareRows);
+  newlyAlertedRows.sort(compareRows);
   return { rows, newlyAlertedRows, state: { ...state, sounded } };
+}
+
+// By start time, then title and calendar name, so meetings at the same time
+// keep their places between checks.
+export function compareRows(first, second) {
+  return (
+    first.startMs - second.startMs ||
+    first.title.localeCompare(second.title) ||
+    (first.calendarName ?? "").localeCompare(second.calendarName ?? "")
+  );
 }
 
 export function dismissAlert(state, occurrence, alertMinutes) {
@@ -152,9 +161,24 @@ export function pruneAlertState(state, nowMs) {
   };
 }
 
-// Alert times fall on whole minutes, so checks are lined up with them.
 export function nextMinuteStartMs(nowMs) {
   return (Math.floor(nowMs / MILLISECONDS_PER_MINUTE) + 1) * MILLISECONDS_PER_MINUTE;
+}
+
+// When the next check should run: the next moment an alert time is reached
+// or a meeting ends, like Thunderbird's own per-reminder timers, but no later
+// than the next minute, so changed meetings are picked up within a minute.
+// If a timer fires a few milliseconds early, the same moment is simply
+// returned again.
+export function nextCheckMs({ occurrences, scheduleMinutes, nowMs }) {
+  const upcomingMoments = occurrences.filter(isEligible).flatMap((occurrence) => [
+    ...scheduleMinutes.map((minutes) => occurrence.startMs - minutes * MILLISECONDS_PER_MINUTE),
+    effectiveEndMs(occurrence),
+  ]);
+  return Math.min(
+    nextMinuteStartMs(nowMs),
+    ...upcomingMoments.filter((moment) => moment > nowMs)
+  );
 }
 
 export function describeTimeUntilStart(startMs, nowMs) {

@@ -46,10 +46,13 @@ Settings take effect at the next check, with no restart.
 
 ### Checking
 
-1. Just after the start of every minute (a one-off `browser.alarms` alarm,
-   set again at each check, because a repeating alarm runs at whatever second
-   the add-on started and drifts), plus once at startup and once after a
-   settings change, ask for event occurrences that overlap the range from now to
+1. At the next moment an alert time is reached or a meeting ends, to the
+   millisecond, as Thunderbird's own reminders do, but no later than the next
+   minute change, so changed meetings are picked up within a minute. This is a
+   one-off `browser.alarms` alarm set again at each check, because a repeating
+   alarm runs at whatever second the add-on started and drifts. Also check once
+   at startup and once after a settings change. Each check asks for event
+   occurrences that overlap the range from now to
    now + the largest time in the schedule + 1 minute.
 2. Skip all-day events, cancelled events (`status == "CANCELLED"`), events the
    user has declined, and events in unticked or disabled calendars.
@@ -90,8 +93,10 @@ Settings take effect at the next check, with no restart.
   id when it loads, no second window is requested within 2 minutes of a
   request, and a duplicate window closes itself.
 - Each time the sound plays, Thunderbird's Dock icon bounces once.
-- There is one row per occurrence, sorted by start time, earliest first,
-  showing:
+- There is one row per occurrence, sorted by start time, earliest first, then
+  by title and calendar name so meetings at the same time keep their places.
+  Meetings at the same time share one check, so they appear together with one
+  sound. Each row shows:
   - title, start time, location and calendar name;
   - a text label, either "in N min", "starting now" or "started N min ago",
     which updates every minute.

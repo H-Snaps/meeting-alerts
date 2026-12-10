@@ -8,6 +8,7 @@ import {
   dismissAlert,
   emptyAlertState,
   evaluateAlerts,
+  nextCheckMs,
   nextMinuteStartMs,
   parseScheduleText,
   pruneAlertState,
@@ -180,6 +181,63 @@ test("pruning removes state a day after the occurrence ends", () => {
 test("the next check is at the start of the next minute", () => {
   assert.equal(nextMinuteStartMs(MEETING_START_MS - 30 * 1000), MEETING_START_MS);
   assert.equal(nextMinuteStartMs(MEETING_START_MS), MEETING_START_MS + minutes(1));
+});
+
+test("the next check is the next alert moment when it comes before the next minute", () => {
+  const oddStartMs = MEETING_START_MS + 30 * 1000;
+  const occurrence = makeOccurrence({ startMs: oddStartMs, endMs: oddStartMs + minutes(30) });
+  const nowMs = oddStartMs - minutes(5) - 10 * 1000;
+  assert.equal(
+    nextCheckMs({ occurrences: [occurrence], scheduleMinutes: SCHEDULE, nowMs }),
+    oddStartMs - minutes(5)
+  );
+});
+
+test("the next check is the next minute when no alert comes sooner", () => {
+  const nowMs = MEETING_START_MS - minutes(20) - 30 * 1000;
+  assert.equal(
+    nextCheckMs({ occurrences: [makeOccurrence()], scheduleMinutes: SCHEDULE, nowMs }),
+    MEETING_START_MS - minutes(20)
+  );
+});
+
+test("a timer firing early is aimed at the same alert moment again", () => {
+  const nowMs = MEETING_START_MS - minutes(5) - 3;
+  assert.equal(
+    nextCheckMs({ occurrences: [makeOccurrence()], scheduleMinutes: SCHEDULE, nowMs }),
+    MEETING_START_MS - minutes(5)
+  );
+});
+
+test("the next check includes the moment a meeting ends", () => {
+  const endMs = MEETING_START_MS + minutes(10) + 20 * 1000;
+  const occurrence = makeOccurrence({ endMs });
+  const nowMs = endMs - 5 * 1000;
+  assert.equal(nextCheckMs({ occurrences: [occurrence], scheduleMinutes: SCHEDULE, nowMs }), endMs);
+});
+
+test("ineligible meetings don't set the next check", () => {
+  const oddStartMs = MEETING_START_MS + 30 * 1000;
+  const declined = makeOccurrence({ startMs: oddStartMs, isDeclined: true });
+  const nowMs = oddStartMs - 10 * 1000;
+  assert.equal(
+    nextCheckMs({ occurrences: [declined], scheduleMinutes: SCHEDULE, nowMs }),
+    nextMinuteStartMs(nowMs)
+  );
+});
+
+test("meetings at the same time are sorted by title, then calendar name", () => {
+  const nowMs = MEETING_START_MS - minutes(5);
+  const occurrences = [
+    makeOccurrence({ itemId: "c", title: "Budget", calendarName: "Work" }),
+    makeOccurrence({ itemId: "b", title: "Budget", calendarName: "Home" }),
+    makeOccurrence({ itemId: "a", title: "Arch review", calendarName: "Work" }),
+  ];
+  const result = evaluateAt(nowMs, emptyAlertState(), occurrences);
+  assert.deepEqual(
+    result.rows.map((row) => row.itemId),
+    ["a", "b", "c"]
+  );
 });
 
 test("describes the time until the start", () => {
