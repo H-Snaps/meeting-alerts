@@ -2,6 +2,7 @@ import {
   MILLISECONDS_PER_MINUTE,
   dismissAlert,
   evaluateAlerts,
+  nextMinuteStartMs,
   pruneAlertState,
   stopOccurrence,
 } from "./schedule.js";
@@ -19,7 +20,9 @@ import {
 } from "./shared.js";
 
 const CHECK_ALARM_NAME = "meeting-alerts-check";
-const CHECK_PERIOD_MINUTES = 1;
+// A little after the minute changes, so a timer firing slightly early still
+// sees the new minute.
+const CHECK_DELAY_AFTER_MINUTE_START_MILLISECONDS = 500;
 const QUERY_PADDING_MILLISECONDS = MILLISECONDS_PER_MINUTE;
 const ALERT_PAGE_PATH = "alert/alert.html";
 const ALERT_WINDOW_WIDTH = 480;
@@ -162,9 +165,19 @@ function handleMessage(message) {
   return undefined;
 }
 
-async function ensureCheckAlarm() {
+// A repeating alarm would run at whatever second the add-on started, and
+// drift later each time, because Firefox schedules each repeat from when the
+// last one fired. So each check sets a one-off alarm for the next minute.
+async function scheduleNextCheck() {
+  await browser.alarms.create(CHECK_ALARM_NAME, {
+    when: nextMinuteStartMs(Date.now()) + CHECK_DELAY_AFTER_MINUTE_START_MILLISECONDS,
+  });
+}
+
+// Alarms are only kept in memory, so after a restart there is none.
+async function ensureNextCheckScheduled() {
   if (!(await browser.alarms.get(CHECK_ALARM_NAME))) {
-    await browser.alarms.create(CHECK_ALARM_NAME, { periodInMinutes: CHECK_PERIOD_MINUTES });
+    await scheduleNextCheck();
   }
 }
 
@@ -181,6 +194,7 @@ async function runStartupCheckOnce() {
 
 browser.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === CHECK_ALARM_NAME) {
+    scheduleNextCheck();
     runInQueue(runCheck);
   }
 });
@@ -204,5 +218,5 @@ browser.notifications.onClicked.addListener(async (notificationId) => {
   }
 });
 
-ensureCheckAlarm();
+ensureNextCheckScheduled();
 runStartupCheckOnce();

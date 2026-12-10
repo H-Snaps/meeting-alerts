@@ -46,9 +46,10 @@ Settings take effect at the next check, with no restart.
 
 ### Checking
 
-1. Every minute (`browser.alarms`, `periodInMinutes: 1`; this is the check
-   rate, not an alert time), plus once at startup and once after a settings
-   change, ask for event occurrences that overlap the range from now to
+1. Just after the start of every minute (a one-off `browser.alarms` alarm,
+   set again at each check, because a repeating alarm runs at whatever second
+   the add-on started and drifts), plus once at startup and once after a
+   settings change, ask for event occurrences that overlap the range from now to
    now + the largest time in the schedule + 1 minute.
 2. Skip all-day events, cancelled events (`status == "CANCELLED"`), events the
    user has declined, and events in unticked or disabled calendars.

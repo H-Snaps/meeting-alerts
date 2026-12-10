@@ -152,6 +152,11 @@ export function pruneAlertState(state, nowMs) {
   };
 }
 
+// Alert times fall on whole minutes, so checks are lined up with them.
+export function nextMinuteStartMs(nowMs) {
+  return (Math.floor(nowMs / MILLISECONDS_PER_MINUTE) + 1) * MILLISECONDS_PER_MINUTE;
+}
+
 export function describeTimeUntilStart(startMs, nowMs) {
   const minutesUntilStart = Math.round((startMs - nowMs) / MILLISECONDS_PER_MINUTE);
   if (minutesUntilStart > 0) {

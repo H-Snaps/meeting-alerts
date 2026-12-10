@@ -8,6 +8,7 @@ import {
   dismissAlert,
   emptyAlertState,
   evaluateAlerts,
+  nextMinuteStartMs,
   parseScheduleText,
   pruneAlertState,
   stopOccurrence,
@@ -174,6 +175,11 @@ test("pruning removes state a day after the occurrence ends", () => {
 
   const pruned = pruneAlertState(state, occurrence.endMs + MILLISECONDS_PER_DAY);
   assert.deepEqual(pruned, emptyAlertState());
+});
+
+test("the next check is at the start of the next minute", () => {
+  assert.equal(nextMinuteStartMs(MEETING_START_MS - 30 * 1000), MEETING_START_MS);
+  assert.equal(nextMinuteStartMs(MEETING_START_MS), MEETING_START_MS + minutes(1));
 });
 
 test("describes the time until the start", () => {
