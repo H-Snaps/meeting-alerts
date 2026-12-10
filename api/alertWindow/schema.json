@@ -1,0 +1,26 @@
+[
+  {
+    "namespace": "alertWindow",
+    "description": "Opens the alert window above other apps and asks for the user's attention.",
+    "functions": [
+      {
+        "name": "open",
+        "type": "function",
+        "async": true,
+        "description": "Opens one of the add-on's pages as an always-on-top popup window, without waiting for it to gain focus.",
+        "parameters": [
+          { "name": "path", "type": "string" },
+          { "name": "width", "type": "integer" },
+          { "name": "height", "type": "integer" }
+        ]
+      },
+      {
+        "name": "requestAttention",
+        "type": "function",
+        "async": true,
+        "description": "Bounces Thunderbird's Dock icon once on macOS.",
+        "parameters": []
+      }
+    ]
+  }
+]

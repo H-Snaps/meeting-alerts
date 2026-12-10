@@ -9,7 +9,9 @@ schedule of times before every meeting. See [SPEC.md](SPEC.md).
 sh tools/build.sh
 ```
 
-This writes `dist/meeting-alerts.xpi`. Install it from Add-ons Manager → gear →
+This writes `dist/meeting-alerts.xpi`. The GitHub Action also builds it on
+every push (download it from the run's artifacts), and publishes a release
+when a tag such as `v1.1.0` matching `manifest.json` is pushed. Install it from Add-ons Manager → gear →
 "Install Add-on From File". Then turn off Thunderbird's own calendar
 notifications.
 

@@ -57,10 +57,9 @@ async function fetchOccurrences(settings, nowMs) {
   }));
 }
 
-// Thunderbird's windows.create only resolves once the new window gains focus,
-// which on macOS may not happen while another app is active. So it isn't
-// awaited: the window stores its own id when it loads, and a recent request
-// stops another window being opened meanwhile.
+// Opening doesn't wait for the new window to gain focus, which on macOS may
+// not happen while another app is active: the window stores its own id when
+// it loads, and a recent request stops another window being opened meanwhile.
 async function openAlertWindow() {
   const stored = await browser.storage.session.get(ALERT_WINDOW_OPENING_SINCE_KEY);
   const openingSinceMs = stored[ALERT_WINDOW_OPENING_SINCE_KEY];
@@ -68,14 +67,24 @@ async function openAlertWindow() {
     return;
   }
   await browser.storage.session.set({ [ALERT_WINDOW_OPENING_SINCE_KEY]: Date.now() });
-  browser.windows
-    .create({
-      url: ALERT_PAGE_PATH,
-      type: "popup",
-      width: ALERT_WINDOW_WIDTH,
-      height: ALERT_WINDOW_HEIGHT,
-    })
-    .catch((error) => console.error("Meeting Alerts could not open its window", error));
+  try {
+    await browser.alertWindow.open(ALERT_PAGE_PATH, ALERT_WINDOW_WIDTH, ALERT_WINDOW_HEIGHT);
+  } catch (error) {
+    // The always-on-top window copies Thunderbird internals, so fall back to
+    // an ordinary popup if a Thunderbird update breaks it. windows.create
+    // waits for focus, so it isn't awaited.
+    console.error("Meeting Alerts could not open an always-on-top window", error);
+    browser.windows
+      .create({
+        url: ALERT_PAGE_PATH,
+        type: "popup",
+        width: ALERT_WINDOW_WIDTH,
+        height: ALERT_WINDOW_HEIGHT,
+      })
+      .catch((fallbackError) =>
+        console.error("Meeting Alerts could not open its window", fallbackError)
+      );
+  }
 }
 
 async function showAlertWindow(rows, bringToFront) {
@@ -124,6 +133,9 @@ async function runCheck() {
   const hasNewAlerts = result.newlyAlertedRows.length > 0;
   if (hasNewAlerts) {
     await playAlertSound(settings.soundDataUrl);
+    browser.alertWindow
+      .requestAttention()
+      .catch((error) => console.error("Meeting Alerts could not bounce the Dock icon", error));
     if (settings.showMacNotification) {
       showMacNotifications(result.newlyAlertedRows);
     }
