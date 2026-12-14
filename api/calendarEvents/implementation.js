@@ -36,10 +36,23 @@ function isDeclinedInvitation(item) {
   );
 }
 
-function conferenceUrls(item) {
-  return CONFERENCE_PROPERTIES.flatMap((name) =>
-    item.getIcalProperties(name).map((property) => property.value)
-  ).filter((value) => value);
+// Link data is optional, so a failure reading it must never drop the meeting
+// itself. getProperty is used rather than the newer getIcalProperties, which
+// older Thunderbird versions may lack.
+function readMeetingLinkSources(item) {
+  try {
+    return {
+      teamsMeetingUrl: item.getProperty(OWL_TEAMS_MEETING_URL_PROPERTY) || "",
+      conferenceUrls: CONFERENCE_PROPERTIES.map((name) => item.getProperty(name)).filter(
+        (value) => value
+      ),
+      descriptionHtml: item.descriptionHTML || "",
+      descriptionText: item.descriptionText || "",
+    };
+  } catch (error) {
+    console.error(`Meeting Alerts could not read the links of "${item.title}"`, error);
+    return {};
+  }
 }
 
 function describeOccurrence(calendarId, item) {
@@ -56,10 +69,7 @@ function describeOccurrence(calendarId, item) {
     isAllDay: startDate.isDate,
     isCancelled: item.status == CANCELLED_STATUS,
     isDeclined: isDeclinedInvitation(item),
-    teamsMeetingUrl: item.getProperty(OWL_TEAMS_MEETING_URL_PROPERTY) || "",
-    conferenceUrls: conferenceUrls(item),
-    descriptionHtml: item.descriptionHTML || "",
-    descriptionText: item.descriptionText || "",
+    ...readMeetingLinkSources(item),
   };
 }
 

@@ -211,6 +211,9 @@ internals:
 - **`listOccurrences(rangeStartMs, rangeEndMs, calendarIds)`** returns plain
   objects:
   `{ calendarId, itemId, recurrenceId, title, location, startMs, endMs, isAllDay, isCancelled, isDeclined, teamsMeetingUrl, conferenceUrls, descriptionHtml, descriptionText }`.
+  - The link fields are read with `getProperty` and the description
+    getters, inside their own error handling, so a failure there leaves the
+    meeting without a Join button rather than dropping it.
   - It queries each calendar with the event and occurrence filters, so that
     recurring series are expanded.
   - `isDeclined` follows Thunderbird's own check in
