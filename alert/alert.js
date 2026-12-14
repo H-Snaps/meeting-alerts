@@ -22,6 +22,14 @@ function fillRow(element, row, nowMs) {
   element.querySelector(".calendar-name").textContent = row.calendarName
     ? "Calendar: " + row.calendarName
     : "";
+  if (row.meetingLink) {
+    const joinButton = element.querySelector(".join");
+    joinButton.textContent = row.meetingLink.joinLabel;
+    joinButton.hidden = false;
+    joinButton.addEventListener("click", () => {
+      browser.runtime.sendMessage({ type: MESSAGE_TYPES.join, row });
+    });
+  }
   element.querySelector(".dismiss").addEventListener("click", () => {
     browser.runtime.sendMessage({ type: MESSAGE_TYPES.dismiss, rows: [row] });
   });

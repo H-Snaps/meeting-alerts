@@ -23,6 +23,7 @@ export const STARTUP_CHECK_DONE_KEY = "startupCheckDone";
 
 export const MESSAGE_TYPES = {
   dismiss: "dismiss",
+  join: "join",
   stop: "stop",
 };
 

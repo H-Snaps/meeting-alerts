@@ -7,6 +7,7 @@ import {
   pruneAlertState,
   stopOccurrence,
 } from "./schedule.js";
+import { findMeetingLink } from "./meeting-links.js";
 import {
   ALERT_ROWS_KEY,
   ALERT_WINDOW_OPENING_SINCE_KEY,
@@ -52,10 +53,20 @@ async function fetchOccurrences(settings, nowMs) {
     includedCalendarIds
   );
   const calendarNames = new Map(calendars.map((calendar) => [calendar.id, calendar.name]));
-  return occurrences.map((occurrence) => ({
-    ...occurrence,
-    calendarName: calendarNames.get(occurrence.calendarId) ?? "",
-  }));
+  // The raw link sources can be large, so only the found link is kept.
+  return occurrences.map(
+    ({ teamsMeetingUrl, conferenceUrls, descriptionHtml, descriptionText, ...occurrence }) => ({
+      ...occurrence,
+      calendarName: calendarNames.get(occurrence.calendarId) ?? "",
+      meetingLink: findMeetingLink({
+        teamsMeetingUrl,
+        conferenceUrls,
+        location: occurrence.location,
+        descriptionHtml,
+        descriptionText,
+      }),
+    })
+  );
 }
 
 // Opening doesn't wait for the new window to gain focus, which on macOS may
@@ -152,13 +163,25 @@ async function applyToAlertState(changeState) {
   await runCheck();
 }
 
+function dismissRows(rows) {
+  return runInQueue(() =>
+    applyToAlertState((state) =>
+      rows.reduce((changed, row) => dismissAlert(changed, row, row.alertMinutes), state)
+    )
+  );
+}
+
+async function joinMeeting(row) {
+  await browser.windows.openDefaultBrowser(row.meetingLink.url);
+  await dismissRows([row]);
+}
+
 function handleMessage(message) {
   if (message.type === MESSAGE_TYPES.dismiss) {
-    return runInQueue(() =>
-      applyToAlertState((state) =>
-        message.rows.reduce((changed, row) => dismissAlert(changed, row, row.alertMinutes), state)
-      )
-    );
+    return dismissRows(message.rows);
+  }
+  if (message.type === MESSAGE_TYPES.join) {
+    return joinMeeting(message.row);
   }
   if (message.type === MESSAGE_TYPES.stop) {
     return runInQueue(() => applyToAlertState((state) => stopOccurrence(state, message.row)));

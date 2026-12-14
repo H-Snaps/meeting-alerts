@@ -10,6 +10,9 @@ const MICROSECONDS_PER_MILLISECOND = 1000;
 const NO_ITEM_LIMIT = 0;
 const CANCELLED_STATUS = "CANCELLED";
 const DECLINED_STATUS = "DECLINED";
+// Owl copies Exchange's online meeting join URL into this property.
+const OWL_TEAMS_MEETING_URL_PROPERTY = "X-MICROSOFT-SKYPETEAMSMEETINGURL";
+const CONFERENCE_PROPERTIES = ["CONFERENCE", "X-GOOGLE-CONFERENCE"];
 
 function dateTimeFromMilliseconds(milliseconds) {
   const dateTime = cal.createDateTime();
@@ -33,6 +36,12 @@ function isDeclinedInvitation(item) {
   );
 }
 
+function conferenceUrls(item) {
+  return CONFERENCE_PROPERTIES.flatMap((name) =>
+    item.getIcalProperties(name).map((property) => property.value)
+  ).filter((value) => value);
+}
+
 function describeOccurrence(calendarId, item) {
   const startDate = item.startDate;
   const endDate = item.endDate || startDate;
@@ -47,6 +56,10 @@ function describeOccurrence(calendarId, item) {
     isAllDay: startDate.isDate,
     isCancelled: item.status == CANCELLED_STATUS,
     isDeclined: isDeclinedInvitation(item),
+    teamsMeetingUrl: item.getProperty(OWL_TEAMS_MEETING_URL_PROPERTY) || "",
+    conferenceUrls: conferenceUrls(item),
+    descriptionHtml: item.descriptionHTML || "",
+    descriptionText: item.descriptionText || "",
   };
 }
 
