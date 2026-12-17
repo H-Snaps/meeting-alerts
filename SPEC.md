@@ -54,7 +54,12 @@ Settings take effect at the next check, with no restart.
    once-a-minute heartbeat alarm also runs a check: Firefox deletes a one-off
    alarm as it fires (`ext-alarms.js`), so if the sleeping background page
    isn't woken for it, nothing sets the next one, while a repeating alarm is
-   never deleted. Also check once
+   never deleted.
+   Checks and button presses run one at a time; any task that runs longer
+   than 30 seconds is abandoned so one stalled call can't block later checks,
+   and the sound isn't awaited. Each check records when it started and
+   finished, the last alarm and the last error in `storage.session` under
+   `checkRecord`, for reading from the add-on's console. Also check once
    at startup and once after a settings change. Each check asks for event
    occurrences that overlap the range from now to
    now + the largest time in the schedule + 1 minute.

@@ -33,14 +33,49 @@ const NOTIFICATION_ID_PREFIX = "meeting-alerts:";
 // How long a requested window has to register itself before another is opened.
 const WINDOW_OPENING_TIMEOUT_MILLISECONDS = 2 * MILLISECONDS_PER_MINUTE;
 
+// A task that hasn't finished by then is abandoned, so one stalled call
+// can't hold up every later check.
+const TASK_TIMEOUT_MILLISECONDS = 30 * 1000;
+const MILLISECONDS_PER_SECOND = 1000;
+// Kept in storage.session, for reading from the add-on's console when
+// alerts don't come.
+const CHECK_RECORD_KEY = "checkRecord";
+
+async function recordCheckEvent(details) {
+  const stored = await browser.storage.session.get({ [CHECK_RECORD_KEY]: {} });
+  await browser.storage.session.set({
+    [CHECK_RECORD_KEY]: { ...stored[CHECK_RECORD_KEY], ...details },
+  });
+}
+
+function withTimeout(promise) {
+  let timeoutId;
+  const timeout = new Promise((resolve, reject) => {
+    timeoutId = setTimeout(() => {
+      const seconds = TASK_TIMEOUT_MILLISECONDS / MILLISECONDS_PER_SECOND;
+      reject(new Error(`a check took longer than ${seconds} s and was abandoned`));
+    }, TASK_TIMEOUT_MILLISECONDS);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timeoutId));
+}
+
 // Checks and button presses all read and write the same state, so they run
 // one at a time.
 let taskQueue = Promise.resolve();
 
 function runInQueue(task) {
-  const result = taskQueue.then(task);
-  taskQueue = result.catch((error) => console.error("Meeting Alerts check failed", error));
+  const result = taskQueue.then(() => withTimeout(task()));
+  taskQueue = result.catch((error) => {
+    console.error("Meeting Alerts:", error);
+    return recordCheckEvent({ lastErrorAt: new Date().toISOString(), lastError: String(error) });
+  });
   return result;
+}
+
+// For callers that don't use the result: the queue has already logged any
+// failure, so it isn't reported again as an unhandled rejection.
+function queueCheck() {
+  runInQueue(runCheck).catch(() => {});
 }
 
 async function fetchOccurrences(settings, nowMs) {
@@ -133,6 +168,12 @@ function showMacNotifications(rows) {
 }
 
 async function runCheck() {
+  await recordCheckEvent({ lastCheckStartedAt: new Date().toISOString() });
+  await performCheck();
+  await recordCheckEvent({ lastCheckFinishedAt: new Date().toISOString() });
+}
+
+async function performCheck() {
   const nowMs = Date.now();
   const settings = await loadSettings();
   const occurrences = await fetchOccurrences(settings, nowMs);
@@ -150,7 +191,8 @@ async function runCheck() {
   // Sound first, so nothing the window does can hold it up.
   const hasNewAlerts = result.newlyAlertedRows.length > 0;
   if (hasNewAlerts) {
-    await playAlertSound(settings.soundDataUrl);
+    // Not awaited: a sound that never starts mustn't stall the check.
+    playAlertSound(settings.soundDataUrl);
     browser.alertWindow
       .requestAttention()
       .catch((error) => console.error("Meeting Alerts could not bounce the Dock icon", error));
@@ -232,21 +274,22 @@ async function runStartupCheckOnce() {
   const stored = await browser.storage.session.get(STARTUP_CHECK_DONE_KEY);
   if (!stored[STARTUP_CHECK_DONE_KEY]) {
     await browser.storage.session.set({ [STARTUP_CHECK_DONE_KEY]: true });
-    await runInQueue(runCheck);
+    queueCheck();
   }
 }
 
 browser.alarms.onAlarm.addListener((alarm) => {
   if (ALARM_NAMES.includes(alarm.name)) {
+    recordCheckEvent({ lastAlarm: alarm.name, lastAlarmAt: new Date().toISOString() });
     ensureAlarmsScheduled();
-    runInQueue(runCheck);
+    queueCheck();
   }
 });
 
 browser.storage.onChanged.addListener((changes, areaName) => {
   const settingChanged = SETTING_KEYS.some((key) => key in changes);
   if (areaName === "local" && settingChanged) {
-    runInQueue(runCheck);
+    queueCheck();
   }
 });
 
