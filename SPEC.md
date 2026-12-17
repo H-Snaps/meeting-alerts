@@ -50,7 +50,11 @@ Settings take effect at the next check, with no restart.
    millisecond, as Thunderbird's own reminders do, but no later than the next
    minute change, so changed meetings are picked up within a minute. This is a
    one-off `browser.alarms` alarm set again at each check, because a repeating
-   alarm runs at whatever second the add-on started and drifts. Also check once
+   alarm runs at whatever second the add-on started and drifts. A repeating
+   once-a-minute heartbeat alarm also runs a check: Firefox deletes a one-off
+   alarm as it fires (`ext-alarms.js`), so if the sleeping background page
+   isn't woken for it, nothing sets the next one, while a repeating alarm is
+   never deleted. Also check once
    at startup and once after a settings change. Each check asks for event
    occurrences that overlap the range from now to
    now + the largest time in the schedule + 1 minute.

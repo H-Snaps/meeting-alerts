@@ -22,6 +22,9 @@ import {
 } from "./shared.js";
 
 const CHECK_ALARM_NAME = "meeting-alerts-check";
+const HEARTBEAT_ALARM_NAME = "meeting-alerts-heartbeat";
+const HEARTBEAT_PERIOD_MINUTES = 1;
+const ALARM_NAMES = [CHECK_ALARM_NAME, HEARTBEAT_ALARM_NAME];
 const QUERY_PADDING_MILLISECONDS = MILLISECONDS_PER_MINUTE;
 const ALERT_PAGE_PATH = "alert/alert.html";
 const ALERT_WINDOW_WIDTH = 480;
@@ -201,8 +204,22 @@ async function scheduleNextMinuteCheck() {
   await scheduleCheckAt(nextMinuteStartMs(Date.now()));
 }
 
-// Alarms are only kept in memory, so after a restart there is none.
-async function ensureNextCheckScheduled() {
+// Firefox deletes a one-off alarm as it fires, so the exact alarm only goes
+// on if the sleeping background page is woken and sets the next one. When a
+// wake-up was lost, checks stopped for good. A repeating alarm is never
+// deleted, so this heartbeat runs a check, which sets the exact alarm again,
+// within a minute of one being lost.
+async function ensureHeartbeatAlarm() {
+  if (!(await browser.alarms.get(HEARTBEAT_ALARM_NAME))) {
+    await browser.alarms.create(HEARTBEAT_ALARM_NAME, {
+      periodInMinutes: HEARTBEAT_PERIOD_MINUTES,
+    });
+  }
+}
+
+// Alarms are only kept in memory, so after a restart there are none.
+async function ensureAlarmsScheduled() {
+  await ensureHeartbeatAlarm();
   if (!(await browser.alarms.get(CHECK_ALARM_NAME))) {
     await scheduleNextMinuteCheck();
   }
@@ -220,8 +237,8 @@ async function runStartupCheckOnce() {
 }
 
 browser.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === CHECK_ALARM_NAME) {
-    scheduleNextMinuteCheck();
+  if (ALARM_NAMES.includes(alarm.name)) {
+    ensureAlarmsScheduled();
     runInQueue(runCheck);
   }
 });
@@ -245,5 +262,5 @@ browser.notifications.onClicked.addListener(async (notificationId) => {
   }
 });
 
-ensureNextCheckScheduled();
+ensureAlarmsScheduled();
 runStartupCheckOnce();
