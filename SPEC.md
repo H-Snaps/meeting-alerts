@@ -246,7 +246,7 @@ Everything else uses standard WebExtension APIs: `alarms`, `storage`,
 
 ### Build automation
 
-A GitHub Action runs the tests and builds `meeting-alerts.xpi` on every push
+A GitHub Action runs the tests and builds `meeting-alerts-<version>.xpi` on every push
 and pull request, keeping it as a downloadable workflow artifact. Pushing a
 tag `v<version>` that matches `manifest.json` also publishes a GitHub release
 with the xpi attached.

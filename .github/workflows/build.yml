@@ -28,7 +28,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: meeting-alerts-xpi
-          path: dist/meeting-alerts.xpi
+          path: dist/meeting-alerts-*.xpi
 
       - name: Check the tag matches the manifest version
         if: startsWith(github.ref, 'refs/tags/v')
@@ -44,5 +44,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create "$GITHUB_REF_NAME" dist/meeting-alerts.xpi
+          gh release create "$GITHUB_REF_NAME" dist/meeting-alerts-*.xpi
           --title "Meeting Alerts $GITHUB_REF_NAME" --generate-notes
